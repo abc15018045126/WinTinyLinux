@@ -1,73 +1,90 @@
 # WinTinyLinux
 
-轻量级、纯 **Rust 2024** 编写的 Windows Linux 子系统与容器套件，基于 **Google `crosvm` + Windows WHPX** 硬件虚拟化，提供完整的 **WSL2 兼容命令行**、**Docker Engine 兼容管道 (`\\.\pipe\docker_engine`)** 以及 **3 个独立的 `gpui-kit` 原生桌面端**。
+English | [简体中文](./README_zh.md)
 
-> 核心守护进程、9P2000.L 文件服务器、WebDAV 服务、Docker 命名管道桥接、系统托盘与 3 个桌面 UI 全部启用 **`#![forbid(unsafe_code)]`**，且通过 **`cargo clippy --all-targets` (`all = "deny"`)** 零警告编译。
+A lightweight, pure **Rust 2024** Linux subsystem and container suite for Windows, powered by **Google `crosvm` + Windows WHPX** hardware virtualization. It provides a drop-in **WSL2-compatible CLI**, a native **Docker Engine API bridge (`\\.\pipe\docker_engine`)**, and **three standalone `gpui-kit` desktop applications**.
 
----
-
-## 核心特性
-
-- **极低后台开销**：后台静默守护 `wintinyvm-ui --daemon` 仅占 **~11.5 MB** 内存，系统托盘企鹅图标 `wsl-tray` 仅 **~11.3 MB**，右键随时一键停机或彻底退出（无隐藏后台残留）。
-- **原生 WHPX 性能（2 vCPU / 2 GB 实测）**：
-  - Ubuntu 24.04.5 LTS 冷启动约 **4 秒**
-  - `ext4` 磁盘顺序写入 **377 MB/s**
-  - 全量 **LTP（Linux Test Project）** 实测：**1,756 项测试有效通过率 99.3%**（0 项虚拟机/WHPX 缺陷）
-- **完整互操作体验**：
-  - **9P2000.L 共享文件系统**：原生挂载 `/mnt/c`（支持符号链接、`df` 真实空间）
-  - **WebDAV + 资源管理器 `🐧 Linux` 入口**：支持关机状态下点击自动冷启动唤起
-  - **全自动端口转发**：自动将 Linux 监听的 IPv4/IPv6 TCP 与 UDP 端口转发到宿主机 `localhost`
-  - **DNS 隧道 & `.exe` 互操作 & `WSLENV`**：Linux 内直接调用 Windows `.exe` 并双向同步环境变量
-  - **Docker 兼容层**：`docker.exe` / `wslc.exe` + `\\.\pipe\docker_engine` 全双工命名管道 + `:2375` REST API v1.41（默认 Debian 12 `debian:bookworm-slim`）
+> All host services (9P2000.L file server, WebDAV server, Agent Hub, Docker Named Pipe bridge, System Tray, and all 3 GPUI-Kit desktop UIs) enforce **`#![forbid(unsafe_code)]`** and compile with zero warnings under **`cargo clippy --all-targets` (`all = "deny"`)**.
 
 ---
 
-## 独立项目结构
+## Key Highlights
 
-| 目录 | 产物 | 说明 |
+- **Ultra-Low Background Footprint**:
+  - Silent background daemon (`wintinyvm-ui --daemon`): **~11.5 MB RAM**
+  - Taskbar system tray (`wsl-tray.exe`): **~11.3 MB RAM** with right-click quick controls to open UIs, stop all VMs, or completely exit with zero hidden processes
+- **Native WHPX Performance (Measured on 2 vCPU / 2 GB RAM)**:
+  - Ubuntu 24.04.5 LTS cold boot: **~4 seconds**
+  - `ext4` sequential write throughput: **377 MB/s**
+  - Full **LTP (Linux Test Project)** compliance: **1,756 tests executed, 99.3% effective pass rate** (0 hypervisor/VM defects)
+- **Full Windows ↔ Linux Interoperability**:
+  - **9P2000.L Host Mount**: Native `/mnt/c` mount with symlink support and real `df` disk space reporting
+  - **Windows Explorer `🐧 Linux` Integration**: Built-in WebDAV server with automatic on-demand cold-boot wakeup
+  - **Automatic Localhost Port Forwarding**: Linux listening IPv4/IPv6 TCP & UDP ports automatically bind on Windows `127.0.0.1` / `[::1]`
+  - **DNS Tunneling, `.exe` Interop & `WSLENV`**: Run Windows `.exe` binaries seamlessly from Linux with bidirectional `WSLENV` mapping
+  - **Native Docker Compatibility**: `docker.exe` / `wslc.exe` + full-duplex `\\.\pipe\docker_engine` named pipe + `:2375` REST API v1.41 (default base image: `debian:bookworm-slim`)
+
+---
+
+## Project Architecture
+
+| Directory | Binary | Description |
 |---|---|---|
-| `vm-ui/` | `wintinyvm-ui.exe` | 虚拟机 Workstation UI + `--daemon` 后台引擎（9P / WebDAV / AgentHub / Docker Pipe） |
-| `wsl-cli/` | `wsl.exe`, `wslc.exe`, `docker.exe` | 完整兼容官方 WSL 参数的命令行与 OCI/Docker CLI |
-| `wsl-dashboard-ui/` | `wsl-dashboard.exe` | 独立 WSL 分发管理中心（GPUI-Kit） |
-| `docker-desktop-ui/` | `docker-desktop.exe` | 独立 Docker Desktop 界面（Containers / Images / Volumes / Networks / Logs / Inspect / Stats） |
-| `wsl-tray/` | `wsl-tray.exe` | 系统托盘企鹅图标与一键关机/彻底退出控制器 |
-| `wtl-agent/` | `wtl-agent` (Linux ELF) | Linux 客体常驻守护与 `wslpath` / `wslinfo` / `wtl-interop` 多调用二进制 |
+| [`vm-ui/`](./vm-ui) | `wintinyvm-ui.exe` | Classic VM Workstation UI + `--daemon` engine (9P, WebDAV, Agent Hub, Docker Pipe) |
+| [`wsl-cli/`](./wsl-cli) | `wsl.exe`, `wslc.exe`, `docker.exe` | WSL2-compatible CLI & OCI/Docker CLI with automatic Windows-to-Linux path translation |
+| [`wsl-dashboard-ui/`](./wsl-dashboard-ui) | `wsl-dashboard.exe` | Standalone WSL distribution manager built with `gpui-kit` |
+| [`docker-desktop-ui/`](./docker-desktop-ui) | `docker-desktop.exe` | Standalone Docker Desktop UI (Containers, Images, Volumes, Networks, Logs, Inspect, Stats) |
+| [`wsl-tray/`](./wsl-tray) | `wsl-tray.exe` | Lightweight system tray icon with one-click VM shutdown and full daemon exit |
+| [`wtl-agent/`](./wtl-agent) | `wtl-agent` (Linux ELF) | Multi-call guest daemon (`wtl-agent`, `wslpath`, `wslinfo`, `wtl-interop`) |
+| [`crosvm/`](./crosvm) | `crosvm.exe` | Upstream [google/crosvm](https://github.com/google/crosvm) VMM submodule (BSD-3-Clause) |
 
 ---
 
-## 非侵入式安装与卸载
+## Non-Invasive Installation
 
-`install.ps1` 默认采用**安全不覆盖策略**：会先检测本机是否已有正常可用的 `wsl`、`docker` 或资源管理器 `Linux` 入口——**已有则绝不替换**，仅在缺失或异常时补充配置。
+`install.ps1` **never overwrites** an existing working `wsl` or `docker` installation by default. It probes your environment first and only registers commands/Explorer shortcuts when they are absent or non-functional (unless `-Force` is explicitly passed).
 
 ```powershell
-# 安全安装（已有正常 WSL/Docker 时不覆盖）
+# Safe install (preserves existing working WSL / Docker)
 .\install.ps1
 
-# 如需显式强制优先使用本套工具替换失效的原生 WSL/Docker
+# Explicitly prioritize WinTinyLinux over broken/missing system WSL & Docker
 .\install.ps1 -Force
 
-# 完整清理卸载（还原 PATH、自启与资源管理器配置）
+# Cleanly uninstall (restores PATH, autostart, and Explorer sidebar)
 .\install.ps1 -Uninstall
 ```
 
+Prebuilt release binaries are available on the [Releases](https://github.com/abc15018045126/WinTinyLinux/releases) page.
+
 ---
 
-## 从源码编译
+## Building from Source
 
-需要 Rust 1.85+（支持 Edition 2024）与 Windows MSVC 工具链：
+Requires Rust 1.85+ (Edition 2024) and the Windows MSVC toolchain:
 
 ```powershell
-# 分别编译各独立项目
-foreach ($p in @("vm-ui", "wsl-cli", "wsl-dashboard-ui", "docker-desktop-ui", "wsl-tray")) {
-    Push-Location $p
+foreach ($proj in @("vm-ui", "wsl-cli", "wsl-dashboard-ui", "docker-desktop-ui", "wsl-tray")) {
+    Push-Location $proj
     cargo clippy --all-targets
     cargo build --release
     Pop-Location
 }
 ```
 
-底层 `crosvm.exe` 来自上游 [google/crosvm](https://github.com/google/crosvm)（BSD-3-Clause），Windows 编译需启用 `--no-default-features --features whpx,gpu,audio,net,slirp,qcow,balloon`（并在 `slirp` 特性中开启 `net_util/guest-to-host-net-loopback`）。
+To build `crosvm.exe` from the [`crosvm`](./crosvm) submodule on Windows:
+
+```powershell
+git submodule update --init --depth 1 crosvm
+cd crosvm
+cargo build --release --no-default-features --features whpx,gpu,audio,net,slirp,qcow,balloon
+```
+
+*(Enable `net_util/guest-to-host-net-loopback` under the `slirp` feature in `crosvm/Cargo.toml` for guest-to-host `10.0.2.2` loopback access.)*
+
+---
 
 ## License
 
-本项目自研代码采用 [MIT License](./LICENSE)。上游依赖与致谢：`google/crosvm` (BSD-3-Clause)、`gpui-kit`、`tokio`、`tray-icon`、`Podman`。
+First-party crates in this repository are licensed under the [MIT License](./LICENSE).
+Upstream VMM submodule [`google/crosvm`](https://github.com/google/crosvm) is licensed under BSD-3-Clause.
