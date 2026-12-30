@@ -1,0 +1,25 @@
+# Build outputs & binaries (publish via GitHub Releases)
+**/target/
+/bin/
+/vm-ui/web_dist/
+*.exe
+*.pdb
+*.dll
+*.so
+*.wasm
+
+# Large VM disk images, kernels, UEFI firmware & local config
+/assets/
+/vms.json
+
+# Local third-party reference repositories
+/参考/
+/crosvm-main/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.vscode/
+.idea/
